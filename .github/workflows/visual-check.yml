@@ -22,22 +22,37 @@ jobs:
       - name: Set up .NET MAUI
         uses: ./.github/actions/setup-maui
 
-      - name: Create and boot an iPhone 17 Pro simulator
+      # The iOS 27 runtimes reject an iPhone 17 Pro ("Incompatible device"); the iPhone 17 has the same screen
+      # (402x874 pt at 3x, 1206x2622 px).
+      - name: Boot an iPhone 17 simulator
         id: simulator
         run: |
-          runtime="$(xcrun simctl list runtimes available -j | python3 -c '
-          import json, sys
-          runtimes = [r for r in json.load(sys.stdin)["runtimes"] if r["platform"] == "iOS"]
-          print(max(runtimes, key=lambda r: tuple(int(p) for p in r["version"].split(".")))["identifier"])
+          udid="$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          devices = json.load(sys.stdin)["devices"]
+          def version(runtime):
+              m = re.search(r"\.iOS-(\d+)-(\d+)", runtime)
+              return (int(m[1]), int(m[2])) if m else None
+          # The newest runtime that has one (a point release can ship with new device models only)
+          runtime, udid = max(((r, d["udid"]) for r in devices if version(r) for d in devices[r] if d["name"] == "iPhone 17"),
+                              key=lambda pair: version(pair[0]))
+          print(runtime + ": iPhone 17 " + udid, file=sys.stderr)
+          print(udid)
           ')"
-          udid="$(xcrun simctl create "Visual check" com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro "$runtime")"
-          echo "$runtime: iPhone 17 Pro $udid"
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
 
       - name: Visual check
         run: python3 scripts/visual-check.py --ios ${{ steps.simulator.outputs.udid }} --output artifacts/visual-check/ios || echo "::warning::visual-check exit code $?"
+
+      - name: Print the captures (base64 tar.gz)
+        if: always()
+        run: |
+          echo "BEGIN-CAPTURES-ios"
+          tar czf - -C artifacts/visual-check/ios current report.md | base64 -w 0 2>/dev/null || tar czf - -C artifacts/visual-check/ios current report.md | base64
+          echo
+          echo "END-CAPTURES-ios"
 
       - uses: actions/upload-artifact@v7
         if: always()
@@ -91,6 +106,14 @@ jobs:
           script: |
             adb shell wm size; adb shell wm density
             python3 scripts/visual-check.py --android emulator-5554 --output artifacts/visual-check/android || echo "::warning::visual-check exit code $?"
+
+      - name: Print the captures (base64 tar.gz)
+        if: always()
+        run: |
+          echo "BEGIN-CAPTURES-android"
+          tar czf - -C artifacts/visual-check/android current report.md | base64 -w 0 2>/dev/null || tar czf - -C artifacts/visual-check/android current report.md | base64
+          echo
+          echo "END-CAPTURES-android"
 
       - uses: actions/upload-artifact@v7
         if: always()

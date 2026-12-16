@@ -43,13 +43,15 @@ public static partial class NativeStylesExtensions
 			s_brandTint = tint;
 			WindowHandler.Mapper.AppendToMapping(MappingKey, (handler, _) => handler.PlatformView.TintColor = tint);
 
-			// UISwitch ignores the tint color (it is green by design); branding it is an explicit choice
+			// UISwitch ignores the tint color (it is green by design); branding it is an explicit choice. MAUI 11 maps the
+			// Controls Switch.OnColor to OnTintColor under its own key (null when unset), which runs after the other
+			// keys when the handler connects: the brand follows that key too.
 			if (options.Brand.TintsSwitches)
 			{
-				foreach (var key in new[] { MappingKey, nameof(ISwitch.TrackColor), nameof(ISwitch.IsOn) })
+				foreach (var key in new[] { MappingKey, nameof(ISwitch.TrackColor), nameof(ISwitch.IsOn), nameof(Switch.OnColor) })
 					SwitchHandler.Mapper.AppendToMapping(key, (handler, view) =>
 					{
-						if (view.TrackColor is null)
+						if (!HasOwnOnColor(view))
 							handler.PlatformView.OnTintColor = tint;
 					});
 			}
@@ -114,4 +116,10 @@ public static partial class NativeStylesExtensions
 	}
 
 	static UIColor? s_brandTint;
+
+	/// <summary>
+	/// The app's own on color: a Controls Switch keeps its OnColor (its ISwitch.TrackColor is the off color while it is
+	/// off), any other ISwitch its TrackColor.
+	/// </summary>
+	static bool HasOwnOnColor(ISwitch view) => view is Switch control ? control.OnColor is not null : view.TrackColor is not null;
 }

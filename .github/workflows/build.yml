@@ -15,7 +15,7 @@ jobs:
     # The .NET 11 iOS workload (27.2) requires Xcode 27.2: macos-latest (macOS 26) stops at Xcode 26.6.
     runs-on: xcode-27
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up .NET MAUI
         uses: ./.github/actions/setup-maui
@@ -39,7 +39,7 @@ jobs:
       - name: Pack
         run: dotnet pack src/Maui.NativeStyles/Maui.NativeStyles.csproj -c Release --no-build -o artifacts
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: nuget
           path: |
@@ -64,9 +64,9 @@ jobs:
       TAG: ${{ github.ref_name }}
       PACKAGE_ID: NativeStyles.Maui
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: nuget
           path: artifacts
@@ -105,7 +105,7 @@ jobs:
           fi
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 11.0.x
 

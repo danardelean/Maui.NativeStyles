@@ -171,6 +171,14 @@ check "exit code"            "0" "$rc"
 check "compat override applied" "1" "$(echo "$run3" | grep -c -- '-> 10.0.5')"
 check "global.json absolute path" "\"paths\": [ \"$other\", \"\$host\$\" ]," "$(grep paths global.json | sed 's/^ *//')"
 rm -rf "${other:?}"
+check "json_escape: backslash, quote, tab" 'a\\b\"c\td' "$(json_escape "$(printf 'a\\b"c\td')")"
+odd="$(mktemp -d)/we\"ird\\dir"; mkdir -p "$odd/sdk/$SDKV" && cp .dotnet/dotnet "$odd/dotnet" && printf 'Microsoft.NET.Workload.Mono.ToolChain.net10\n' > "$odd/sdk/$SDKV/KnownWorkloadManifests.txt"
+run3b="$("$SCRIPT" --skip-sdk --dir "$odd" --no-default-feeds --maui-branch none --feeds https://api.nuget.org/v3/index.json --manifests-only 2>&1)"; rc=$?
+check "quote and backslash in --dir: exit code" "0" "$rc"
+check "quote and backslash in --dir: global.json is valid JSON naming the folder" "$odd" "$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["sdk"]["paths"][0])' global.json 2>&1)"
+out="$("$SCRIPT" --clean --dir "$odd" 2>&1)"; rc=$?
+check "quote and backslash in --dir: --clean removes its global.json" "0 no-global.json" "$rc $(ls global.json 2>/dev/null || echo no-global.json)"
+rm -rf "${odd%/*}"
 
 echo "== --list-workloads (manifests discovered on nuget.org, RC1 band, no SDK download)"
 wm="$(mktemp -d)"

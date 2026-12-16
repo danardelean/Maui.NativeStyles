@@ -3,7 +3,9 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.13.0-preview.1] - 2026-12-16
+
+The .NET 11 release: the library moves to .NET 11 and MAUI 11, and drops .NET 10 and Android versions below 7.0. Published as a prerelease, like the 0.12.1 previews: the library is 0.x (the styling defaults still change between minor versions and it depends on MAUI internals). Apps on .NET 10 stay on 0.12.1-preview.3.
 
 ### Changed
 - **.NET 11.** The library targets `net11.0`, `net11.0-android` and `net11.0-ios` and builds against Microsoft.Maui.Controls 11.0.20; apps need the .NET 11 SDK and MAUI 11. Building for iOS takes Xcode 27.2, which the .NET 11 iOS workload requires.

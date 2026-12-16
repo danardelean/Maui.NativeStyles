@@ -12,6 +12,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Added
 - CI runs the device tests (Device tests workflow): on an iPhone simulator of the `xcode-27` image and on an Android emulator of the Linux image, for every pull request and push to `develop` and `main`. The TRX files are uploaded as artifacts.
 
+### Fixed
+- iOS: `BrandPalette.TintsSwitches` had no effect with MAUI 11, whose Controls `Switch` maps `OnColor` to `UISwitch.OnTintColor` under its own mapper key (null when unset) after the library's mapping, so switches stayed system green. A `Switch` with its own `OnColor` now keeps it also while it is off.
+
 ## [0.13.0-preview.1] - 2026-12-16
 
 The .NET 11 release: the library moves to .NET 11 and MAUI 11, and drops .NET 10 and Android versions below 7.0. Published as a prerelease, like the 0.12.1 previews: the library is 0.x (the styling defaults still change between minor versions and it depends on MAUI internals). Apps on .NET 10 stay on 0.12.1-preview.3.

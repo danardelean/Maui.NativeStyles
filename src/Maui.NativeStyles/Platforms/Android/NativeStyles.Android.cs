@@ -70,10 +70,9 @@ public static partial class NativeStylesExtensions
 				handler.PlatformView.Background = null;
 		});
 
-		// With UseMaterial3 the input controls are served by internal *Handler2 classes (TextInputLayout / TextInputEditText);
-		// their Mapper is a public static field on an internal type, reached through reflection (public in MAUI 11).
-		var material3Hooks = new Material3Hooks();
-		material3Hooks.Hook<IEntry>("EntryHandler2", (handler, entry) =>
+		// With UseMaterial3 the input controls are served by MAUI's Material 3 handlers (*Handler2: TextInputLayout /
+		// TextInputEditText), public since MAUI 11: the mappings go straight on their Mappers, no lookup by name.
+		HookMaterial3<IEntry>(EntryHandler2.Mapper, (handler, entry) =>
 		{
 			if (entry is not BindableObject b || handler.PlatformView is not TextInputLayout layout)
 				return;
@@ -105,10 +104,10 @@ public static partial class NativeStylesExtensions
 
 		// Editor is a bare TextInputEditText under Material 3 (an M2-looking underline): give it the Material 3
 		// outlined container, or the filled rounded one with NativeEntry.IsContained.
-		material3Hooks.Hook<IEditor>("EditorHandler2", StyleEditorContainer, nameof(IView.Background));
+		HookMaterial3<IEditor>(EditorHandler2.Mapper, StyleEditorContainer, nameof(IView.Background));
 
 		// SearchBar: Material 3 search bar (56 dp, fully rounded, surfaceContainerHigh) instead of an underlined field.
-		material3Hooks.Hook<ISearchBar>("SearchBarHandler2", StyleSearchBar, nameof(IView.Background));
+		HookMaterial3<ISearchBar>(SearchBarHandler2.Mapper, StyleSearchBar, nameof(IView.Background));
 
 		// NativeImage.TintColor: single-color template rendering.
 		ImageHandler.Mapper.AppendToMapping(MappingKey, MapImageTint);
@@ -133,44 +132,25 @@ public static partial class NativeStylesExtensions
 
 		// Pickers are bare TextInputEditTexts under Material 3 (an M2-looking underline). Material shows a selectable
 		// value as plain text with a trailing affordance: menu arrow (Picker), calendar (DatePicker), clock (TimePicker).
-		material3Hooks.Hook<IPicker>("PickerHandler2", (handler, _) => StylePickerField(handler, Resource.Drawable.mtrl_ic_arrow_drop_down), nameof(IView.Background));
-		material3Hooks.Hook<IDatePicker>("DatePickerHandler2", (handler, _) => StylePickerField(handler, Resource.Drawable.material_ic_calendar_black_24dp), nameof(IView.Background));
-		material3Hooks.Hook<ITimePicker>("TimePickerHandler2", (handler, _) => StylePickerField(handler, Resource.Drawable.ic_clock_black_24dp), nameof(IView.Background));
-		material3Hooks.Report();
+		HookMaterial3<IPicker>(PickerHandler2.Mapper, (handler, _) => StylePickerField(handler, Resource.Drawable.mtrl_ic_arrow_drop_down), nameof(IView.Background));
+		HookMaterial3<IDatePicker>(DatePickerHandler2.Mapper, (handler, _) => StylePickerField(handler, Resource.Drawable.material_ic_calendar_black_24dp), nameof(IView.Background));
+		HookMaterial3<ITimePicker>(TimePickerHandler2.Mapper, (handler, _) => StylePickerField(handler, Resource.Drawable.ic_clock_black_24dp), nameof(IView.Background));
 		// Same look on the classic (non-Material 3) handlers.
 		PickerHandler.Mapper.AppendToMapping(MappingKey, (handler, _) => StylePickerField(handler, Resource.Drawable.mtrl_ic_arrow_drop_down));
 		DatePickerHandler.Mapper.AppendToMapping(MappingKey, (handler, _) => StylePickerField(handler, Resource.Drawable.material_ic_calendar_black_24dp));
 		TimePickerHandler.Mapper.AppendToMapping(MappingKey, (handler, _) => StylePickerField(handler, Resource.Drawable.ic_clock_black_24dp));
 	}
 
-	/// <summary>Adds native-style mappings to the internal Material 3 handlers' public static Mappers, noting which exist.</summary>
-	sealed class Material3Hooks
+	/// <summary>
+	/// Adds a native-style mapping to one of MAUI's Material 3 handlers. Their Mappers are <c>PropertyMapper&lt;TView, THandler&gt;</c>,
+	/// taken here as the covariant <c>IPropertyMapper&lt;TView, IElementHandler&gt;</c> so one action serves the platform view.
+	/// </summary>
+	static void HookMaterial3<TView>(IPropertyMapper<TView, IElementHandler> mapper, Action<IElementHandler, TView> action, params string[] extraKeys)
+		where TView : IElement
 	{
-		readonly List<string> _installed = [];
-
-		/// <summary>Adds the mapping to the handler's Mapper; a handler this MAUI version does not have is reported and skipped.</summary>
-		[System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "The Material 3 handlers are internal, so they are looked up by name. MAUI registers them only with UseMaterial3, and then their constructors reference Mapper, so the type and the field are kept; when trimming removed them the lookup returns null and the hook is skipped.")]
-		[System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "See IL2026: the public static Mapper field is kept whenever its handler is used.")]
-		public void Hook<TView>(string handlerTypeName, Action<IElementHandler, TView> action, params string[] extraKeys)
-			where TView : IElement
-		{
-			var mapper = typeof(EntryHandler).Assembly
-				.GetType("Microsoft.Maui.Handlers." + handlerTypeName)?
-				.GetField("Mapper", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)?
-				.GetValue(null) as IPropertyMapper<TView, IElementHandler>; // covariant cast
-			if (mapper is null)
-			{
-				NativeStylesLog.Warning(handlerTypeName, $"Microsoft.Maui.Handlers.{handlerTypeName}.Mapper not found in Microsoft.Maui {MauiVersion(typeof(EntryHandler))}: the Material 3 styling of that control is skipped.");
-				return;
-			}
-			mapper.Add(MappingKey, action);
-			foreach (var key in extraKeys)
-				mapper.Add(key + ".NativeStyle", action); // extra keys run at connect; MAUI's own mapping for `key` stays in place
-			_installed.Add(handlerTypeName);
-		}
-
-		public void Report() =>
-			NativeStylesLog.Debug("Material3Hooks", $"Material 3 handler hooks installed: {(_installed.Count > 0 ? string.Join(", ", _installed) : "none")}.");
+		mapper.Add(MappingKey, action);
+		foreach (var key in extraKeys)
+			mapper.Add(key + ".NativeStyle", action); // extra keys run at connect; MAUI's own mapping for `key` stays in place
 	}
 
 	/// <summary>Version of the MAUI assembly that defines <paramref name="type"/> (e.g. 10.0.101), for diagnostics.</summary>

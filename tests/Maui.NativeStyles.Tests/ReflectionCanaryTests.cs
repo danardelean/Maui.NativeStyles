@@ -8,7 +8,6 @@ namespace NativeStyles.Tests;
 /// The library reaches a few MAUI internals through reflection. A MAUI update that renames or reshapes them would not
 /// break the build, only degrade behavior at runtime, so these tests pin the exact shapes the library relies on.
 /// A failure here means the reflection code (and the matching MAUI version note in the README) needs revisiting.
-/// The Android-only targets (EntryHandler2 and friends) are covered by tests/Maui.NativeStyles.DeviceTests.
 /// </summary>
 public class ReflectionCanaryTests
 {

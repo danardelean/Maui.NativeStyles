@@ -395,10 +395,10 @@ builder.UseNativeStyles(options => options.AndroidRecreateOnThemeChange = false)
 The library logs through the app's `Microsoft.Extensions.Logging` pipeline under the `Maui.NativeStyles` category, so
 the messages reach the app's providers in Release builds too. Each problem is logged once:
 
-- **Warning**: a Material 3 `*Handler2` mapper, `Shell._appearanceObservers` or the restricted Material color API is
-  not available in the MAUI / Material version in use (that part of the styling is skipped), `UseNativeStyles` was called
-  again with different options, or (iOS) it replaced an Entry handler registered before it.
-- **Debug**: which Material 3 handler hooks were installed (Android) and which Entry handler is used (iOS).
+- **Warning**: `Shell._appearanceObservers` or the restricted Material color API is not available in the MAUI /
+  Material version in use (that part of the styling is skipped), `UseNativeStyles` was called again with different
+  options, or (iOS) it replaced an Entry handler registered before it.
+- **Debug**: which Entry handler is used (iOS).
 
 Messages from `UseNativeStyles` are written once the `MauiApp` is built. The default minimum level is `Information`;
 to see the Debug lines:
@@ -417,7 +417,6 @@ builder.Logging.AddFilter("Maui.NativeStyles", LogLevel.Debug);
 - List rows have no pressed feedback (ripple / highlight): MAUI item containers own the touch handling, and making the row view clickable would break `CollectionView` selection.
 - Android `Stepper` is a MAUI-drawn control (Android has no stepper); the library restyles its two buttons as Material 3 outlined icon buttons (40 dp, with 48 dp touch targets).
 - The iOS 15–18 fallback paths are guarded by `OperatingSystem.IsIOSVersionAtLeast(26)` but were not exercised on an iOS 18 simulator during development.
-- With `UseMaterial3`, Entry and the other input controls use internal `*Handler2` handlers; their mappers are reached through reflection (see `NativeStyles.Android.cs`), and a warning is logged if the type is not found (see [Diagnostics](#diagnostics)). These types become public in MAUI 11.
 - All iOS 26 APIs are guarded by `OperatingSystem.IsIOSVersionAtLeast(26)`: on iOS 15–18 the same binary shows the classic appearance.
 
 ## Requirements

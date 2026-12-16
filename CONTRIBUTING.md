@@ -37,7 +37,7 @@ before bumping `MauiVersion`.
 `tests/Maui.NativeStyles.DeviceTests` is a MAUI app that runs xunit tests on a booted iOS simulator or Android emulator
 ([DeviceRunners](https://github.com/mattleibow/DeviceRunners)), with the real handlers and native views: button
 configurations, text field shapes, `SegmentedControl` segments, `SystemColors` against UIKit and the Material theme, and a
-canary for MAUI's internal Android `*Handler2` mappers.
+check that MAUI's Android Material 3 handlers (`*Handler2`) carry the library's mappings.
 
 ```bash
 dotnet test tests/Maui.NativeStyles.DeviceTests -f net11.0-ios -p:DeviceRunnersDevice=<simulator UDID>

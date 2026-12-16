@@ -12,32 +12,33 @@ using Microsoft.Maui.Platform;
 namespace NativeStyles.DeviceTests;
 
 /// <summary>
-/// Canary for the reflection in NativeStyles.Android.cs (HookMaterial3Mapper): with UseMaterial3 the input controls are
-/// served by internal *Handler2 classes whose public static Mapper the library extends. A MAUI update that renames or
-/// removes them silently drops the native styling, so fail loudly here.
+/// With UseMaterial3 the input controls are served by MAUI's Material 3 handlers (*Handler2, public since MAUI 11), whose
+/// Mappers NativeStyles.Android.cs (HookMaterial3) extends: each one must carry the native style, and Entry must actually
+/// be served by EntryHandler2, or the styling would be silently skipped.
 /// </summary>
 public class AndroidMaterial3HandlerTests
 {
-	[Theory]
-	[InlineData("EntryHandler2", typeof(IEntry))]
-	[InlineData("EditorHandler2", typeof(IEditor))]
-	[InlineData("SearchBarHandler2", typeof(ISearchBar))]
-	[InlineData("PickerHandler2", typeof(IPicker))]
-	[InlineData("DatePickerHandler2", typeof(IDatePicker))]
-	[InlineData("TimePickerHandler2", typeof(ITimePicker))]
-	public void Internal_handler_exposes_a_public_static_mapper_carrying_the_native_style(string name, Type viewType)
+	public static TheoryData<string> Material3Handlers => new()
 	{
-		var type = typeof(EntryHandler).Assembly.GetType("Microsoft.Maui.Handlers." + name);
-		Assert.NotNull(type);
+		nameof(EntryHandler2), nameof(EditorHandler2), nameof(SearchBarHandler2),
+		nameof(PickerHandler2), nameof(DatePickerHandler2), nameof(TimePickerHandler2),
+	};
 
-		var mapper = type.GetField("Mapper", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
-		Assert.NotNull(mapper);
+	static IPropertyMapper MapperOf(string handler) => handler switch
+	{
+		nameof(EntryHandler2) => EntryHandler2.Mapper,
+		nameof(EditorHandler2) => EditorHandler2.Mapper,
+		nameof(SearchBarHandler2) => SearchBarHandler2.Mapper,
+		nameof(PickerHandler2) => PickerHandler2.Mapper,
+		nameof(DatePickerHandler2) => DatePickerHandler2.Mapper,
+		nameof(TimePickerHandler2) => TimePickerHandler2.Mapper,
+		_ => throw new ArgumentOutOfRangeException(nameof(handler), handler, null),
+	};
 
-		// The library casts it to IPropertyMapper<TView, IElementHandler> (covariant) before adding its keys
-		Assert.True(typeof(IPropertyMapper<,>).MakeGenericType(viewType, typeof(IElementHandler)).IsInstanceOfType(mapper),
-			$"{name}.Mapper is a {mapper.GetType()}");
-		Assert.Contains(NativeStylesExtensions.MappingKey, ((IPropertyMapper)mapper).GetKeys());
-	}
+	[Theory]
+	[MemberData(nameof(Material3Handlers))]
+	public void Material3_handler_mapper_carries_the_native_style(string handler) =>
+		Assert.Contains(NativeStylesExtensions.MappingKey, MapperOf(handler).GetKeys());
 
 	[Fact]
 	public async Task Entry_is_served_by_EntryHandler2_as_a_TextInputLayout()
@@ -48,7 +49,7 @@ public class AndroidMaterial3HandlerTests
 			return (h.GetType().Name, h.PlatformView?.GetType());
 		});
 
-		Assert.Equal("EntryHandler2", handler);
+		Assert.Equal(nameof(EntryHandler2), handler);
 		Assert.True(typeof(TextInputLayout).IsAssignableFrom(view), $"platform view is {view}");
 	}
 }

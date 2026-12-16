@@ -76,7 +76,8 @@ jobs:
   build:
     name: ${{ matrix.name }}
     needs: resolve
-    runs-on: macos-latest
+    # Xcode 27 (the .NET 11 iOS workload requires 27.2) is only on the xcode-27 image
+    runs-on: xcode-27
     continue-on-error: ${{ matrix.experimental }}
     strategy:
       fail-fast: false
@@ -97,7 +98,7 @@ jobs:
           dotnet-version: ${{ matrix.dotnet }}
           dotnet-quality: ${{ matrix.quality }}
           # The next major version needs its own (newest) workloads and Xcode; the current one uses the pinned ones
-          xcode-version: ${{ matrix.experimental && 'latest-stable' || '^26.5' }}
+          xcode-version: ${{ matrix.experimental && 'latest-stable' || '^27.2' }}
           workload-versions: ${{ !matrix.experimental && '.github/workload-versions.json' || '' }}
 
       - name: Retarget the projects to ${{ matrix.tfm }}

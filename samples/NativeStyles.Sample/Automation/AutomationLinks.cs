@@ -53,7 +53,10 @@ public static class AutomationLinks
 				})
 				.SceneWillConnect((_, _, options) =>
 				{
-					foreach (var context in options.UrlContexts)
+					// UIKit passes no URL contexts at all (null, not an empty set) when the app is launched normally
+					if (options.UrlContexts is not { } contexts)
+						return;
+					foreach (var context in contexts)
 						Handle(context.Url.AbsoluteString);
 				})
 				.SceneOpenUrl((_, contexts) =>

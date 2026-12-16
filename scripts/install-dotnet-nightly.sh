@@ -271,6 +271,8 @@ remove_build() {
 NUGET_CONFIG_MARK="Written by dotnet-nightly-local"
 nuget_config() { ls | grep -i -x 'nuget\.config' | head -1 || true; }
 xml_escape() { echo "$1" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/"/\&quot;/g'; }
+# A string as JSON string content: backslash, quote and control characters escaped (a folder name can hold any of them)
+json_escape() { printf '%s' "$1" | perl -pe 's/\\/\\\\/g; s/"/\\"/g; s/\t/\\t/g; s/\r/\\r/g; s/\n/\\n/g; s/([\x00-\x1f])/sprintf("\\u%04x", ord($1))/ge'; }
 write_nuget_config() {
   local rel have f sources=""; rel="$(xml_escape "$1")"; have="$(nuget_config)"
   for f in "${feeds[@]}"; do sources="$sources
@@ -613,7 +615,7 @@ main() {
     log "Removed $dir"
     local rel="$dir"
     case "$dir" in "$PWD"/*) rel="${dir#"$PWD"/}" ;; esac
-    if [ -f global.json ] && grep -q -F -- "\"$rel\"" global.json; then
+    if [ -f global.json ] && grep -q -F -- "\"$(json_escape "$rel")\"" global.json; then
       rm -f global.json
       log "Removed global.json (it pointed at $rel)"
     fi
@@ -813,14 +815,15 @@ main() {
 
   # ---- 7. global.json, NuGet.config ----------------------------------------------------------------------------------------------------
   if [ "$global_json" = 1 ]; then
-    local rel="$dir"
+    local rel="$dir" rel_json sdk_json
     case "$dir" in "$PWD"/*) rel="${dir#"$PWD"/}" ;; esac
+    rel_json="$(json_escape "$rel")"; sdk_json="$(json_escape "$sdk_version")"
     cat > global.json <<JSON
 {
   "sdk": {
-    "version": "$sdk_version",
-    "paths": [ "$rel", "\$host\$" ],
-    "errorMessage": "The .NET SDK $sdk_version was not found in $rel: run the install script again."
+    "version": "$sdk_json",
+    "paths": [ "$rel_json", "\$host\$" ],
+    "errorMessage": "The .NET SDK $sdk_json was not found in $rel_json: run the install script again."
   }
 }
 JSON

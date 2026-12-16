@@ -1,6 +1,13 @@
 <Project>
+  <!-- The feed and package folder of a nightly SDK, written by scripts/install-dotnet11-nightly.sh -->
+  <Import Project=".dotnet/nightly.props" Condition="Exists('$(MSBuildThisFileDirectory).dotnet/nightly.props')" />
+
   <PropertyGroup>
-    <MauiVersion>10.0.101</MauiVersion>
+    <MauiVersion>11.0.20</MauiVersion>
+    <!-- Microsoft.Maui.Controls.Compatibility has no .NET 11 release (it stopped after the 11.0 previews).
+         DeviceRunners.VisualRunners.Maui lists it as a dependency but its assembly never references it, so the device
+         tests pin the newest stable build instead of the 10.0.20 that DeviceRunners would otherwise bring in. -->
+    <MauiCompatibilityVersion>10.0.130</MauiCompatibilityVersion>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

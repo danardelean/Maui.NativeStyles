@@ -104,3 +104,7 @@ $RECYCLE.BIN/
 # Secrets
 *.env
 appsettings.*.local.json
+
+# .NET 11 nightly SDK installed in-folder by scripts/install-dotnet11-nightly.sh, and the global.json that points at it
+/.dotnet/
+/global.json

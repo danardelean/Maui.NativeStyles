@@ -1,4 +1,7 @@
 <Project>
+  <!-- The feed and package folder of a nightly SDK, written by scripts/install-dotnet11-nightly.sh -->
+  <Import Project=".dotnet/nightly.props" Condition="Exists('$(MSBuildThisFileDirectory).dotnet/nightly.props')" />
+
   <PropertyGroup>
     <MauiVersion>11.0.0-rc.2.26505.5</MauiVersion>
     <!-- Microsoft.Maui.Controls.Compatibility stopped shipping after .NET 11 Preview 6: the device tests pull it in through

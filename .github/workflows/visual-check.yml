@@ -50,7 +50,7 @@ jobs:
         if: always()
         run: |
           echo "BEGIN-CAPTURES-ios"
-          tar czf - -C artifacts/visual-check/ios current report.md | base64 -w 0 2>/dev/null || tar czf - -C artifacts/visual-check/ios current report.md | base64
+          tar czf - --exclude='*.baseline.png' -C artifacts/visual-check/ios ios report.md | base64 | tr -d '\n'
           echo
           echo "END-CAPTURES-ios"
 
@@ -111,7 +111,7 @@ jobs:
         if: always()
         run: |
           echo "BEGIN-CAPTURES-android"
-          tar czf - -C artifacts/visual-check/android current report.md | base64 -w 0 2>/dev/null || tar czf - -C artifacts/visual-check/android current report.md | base64
+          tar czf - --exclude='*.baseline.png' -C artifacts/visual-check/android android report.md | base64 | tr -d '\n'
           echo
           echo "END-CAPTURES-android"
 

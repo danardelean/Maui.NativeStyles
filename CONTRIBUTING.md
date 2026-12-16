@@ -28,7 +28,7 @@ Three layers, from the fastest to the closest to a real app.
 dotnet test tests/Maui.NativeStyles.Tests/Maui.NativeStyles.Tests.csproj
 ```
 
-Plain `net10.0`, no device; CI runs them. `ReflectionCanaryTests` pins the MAUI internals the library reaches by
+Plain `net11.0`, no device; CI runs them. `ReflectionCanaryTests` pins the MAUI internals the library reaches by
 reflection (`AppThemeBinding`, `Shell._appearanceObservers`): when one fails after a MAUI update, fix the reflection code
 before bumping `MauiVersion`.
 
@@ -40,8 +40,8 @@ configurations, text field shapes, `SegmentedControl` segments, `SystemColors` a
 canary for MAUI's internal Android `*Handler2` mappers.
 
 ```bash
-dotnet test tests/Maui.NativeStyles.DeviceTests -f net10.0-ios -p:DeviceRunnersDevice=<simulator UDID>
-dotnet test tests/Maui.NativeStyles.DeviceTests -f net10.0-android -p:DeviceRunnersDevice=emulator-5554
+dotnet test tests/Maui.NativeStyles.DeviceTests -f net11.0-ios -p:DeviceRunnersDevice=<simulator UDID>
+dotnet test tests/Maui.NativeStyles.DeviceTests -f net11.0-android -p:DeviceRunnersDevice=emulator-5554
 ```
 
 The app is built, deployed and run headlessly; the results come back over TCP (port 16384) into

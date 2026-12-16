@@ -56,7 +56,14 @@ public static class AutomationLinks
 					foreach (var context in options.UrlContexts)
 						Handle(context.Url.AbsoluteString);
 				})
-				.SceneOpenUrl((_, contexts) => contexts.Any(context => Handle(context.Url.AbsoluteString))));
+				.SceneOpenUrl((_, contexts) =>
+				{
+					// A loop: NSSet<T> is IEnumerable<T> and IEnumerable<NSObject>, so Enumerable.Any cannot infer T (CS0411)
+					var handled = false;
+					foreach (var context in contexts)
+						handled |= Handle(context.Url.AbsoluteString);
+					return handled;
+				}));
 #endif
 		});
 		return builder;

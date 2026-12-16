@@ -9,7 +9,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 scripts/install-dotnet-nightly.sh --dir .dotnet --channel 11.0.1xx --workloads maui --no-nuget-config "$@"
 
-# What the repository's NuGet.config cannot know, for Directory.Build.props to import while the SDK is here: the runtime of
+# What nuget.org cannot provide, for Directory.Build.props to import while the SDK is here: the runtime of
 # a servicing build (a version with no label) is only on the feed of its commit. Its packages already have the number of
 # the release, so they stay in this folder, out of the machine's cache.
 [ -f global.json ] && [ -d .dotnet/sdk ] || exit 0

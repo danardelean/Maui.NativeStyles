@@ -1,0 +1,100 @@
+# Runs scripts/visual-check.py against the committed baselines (tests/visual/baselines) and uploads the report with the
+# current captures. The baselines were taken on an iPhone 17 Pro and a Pixel 10 Pro AVD (Android 16, 1280x2856 at 480
+# dpi): the jobs use the same models (the iOS runtime is the newest one of the xcode-27 image).
+name: Visual check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/ci-visual-check]
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    name: iOS simulator
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up .NET MAUI
+        uses: ./.github/actions/setup-maui
+
+      - name: Create and boot an iPhone 17 Pro simulator
+        id: simulator
+        run: |
+          runtime="$(xcrun simctl list runtimes available -j | python3 -c '
+          import json, sys
+          runtimes = [r for r in json.load(sys.stdin)["runtimes"] if r["platform"] == "iOS"]
+          print(max(runtimes, key=lambda r: tuple(int(p) for p in r["version"].split(".")))["identifier"])
+          ')"
+          udid="$(xcrun simctl create "Visual check" com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro "$runtime")"
+          echo "$runtime: iPhone 17 Pro $udid"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+
+      - name: Visual check
+        run: python3 scripts/visual-check.py --ios ${{ steps.simulator.outputs.udid }} --output artifacts/visual-check/ios || echo "::warning::visual-check exit code $?"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: visual-check-ios
+          path: artifacts/visual-check/ios
+          if-no-files-found: ignore
+
+  android:
+    name: Android emulator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Use JDK 21
+        run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Install the MAUI Android workload
+        run: dotnet workload install maui-android --skip-sign-check --from-rollback-file .github/workload-versions.json
+
+      # visual-check.py builds the sample itself; Linux has no iOS workload, so every build in this job targets Android
+      # only (Directory.Build.rsp holds command-line switches that MSBuild adds to each build under the directory).
+      - name: Build the sample for Android only
+        run: |
+          echo "-p:TargetFrameworks=net11.0-android" > Directory.Build.rsp
+          dotnet build samples/NativeStyles.Sample/NativeStyles.Sample.csproj -f net11.0-android
+
+      - name: Visual check
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -skin 1280x2856
+          # The Pixel 10 Pro screen of the baselines; each script line runs as its own command
+          pre-emulator-launch-script: |
+            for cfg in $(find "$HOME" -path '*test.avd/config.ini' 2>/dev/null); do sed -i -e '/^hw.lcd.width=/d' -e '/^hw.lcd.height=/d' -e '/^hw.lcd.density=/d' "$cfg"; printf 'hw.lcd.width=1280\nhw.lcd.height=2856\nhw.lcd.density=480\n' >> "$cfg"; echo "$cfg"; done
+          script: |
+            adb shell wm size; adb shell wm density
+            python3 scripts/visual-check.py --android emulator-5554 --output artifacts/visual-check/android || echo "::warning::visual-check exit code $?"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: visual-check-android
+          path: artifacts/visual-check/android
+          if-no-files-found: ignore

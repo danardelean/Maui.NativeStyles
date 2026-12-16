@@ -47,17 +47,21 @@ jobs:
           if-no-files-found: error
 
   # A v* tag publishes the packages built above: GitHub release (notes from CHANGELOG.md) and, when the
-  # NUGET_API_KEY secret is configured, nuget.org.
+  # NUGET_USER secret is configured, nuget.org through Trusted Publishing (no long-lived API key: the job's
+  # GitHub OIDC token is exchanged for a one-hour key, under the policy for this repository and workflow file
+  # registered on nuget.org, https://learn.microsoft.com/nuget/nuget-org/trusted-publishing).
   release:
     needs: build
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       TAG: ${{ github.ref_name }}
+      PACKAGE_ID: NativeStyles.Maui
     steps:
       - uses: actions/checkout@v4
 
@@ -70,7 +74,7 @@ jobs:
         run: |
           version="${TAG#v}"
           echo "VERSION=$version" >> "$GITHUB_ENV"
-          if [ ! -f "artifacts/Maui.NativeStyles.$version.nupkg" ] || [ ! -f "artifacts/Maui.NativeStyles.$version.snupkg" ]; then
+          if [ ! -f "artifacts/$PACKAGE_ID.$version.nupkg" ] || [ ! -f "artifacts/$PACKAGE_ID.$version.snupkg" ]; then
             echo "::error::Tag $TAG does not match the packed version: $(ls artifacts)"
             exit 1
           fi
@@ -104,14 +108,38 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Push to nuget.org
+      - name: Check the nuget.org configuration
+        id: nuget
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          NUGET_USER: ${{ secrets.NUGET_USER }}
         run: |
-          if [ -z "$NUGET_API_KEY" ]; then
-            echo "::notice title=nuget.org::The NUGET_API_KEY secret is not configured: the package was not pushed to nuget.org."
+          if [ -z "$NUGET_USER" ]; then
+            echo "::notice title=nuget.org::The NUGET_USER secret (nuget.org profile name) is not configured: the package was not pushed to nuget.org."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The temporary key is valid for one hour, so it is requested right before the push.
+      - name: Sign in to nuget.org (Trusted Publishing)
+        if: steps.nuget.outputs.configured == 'true'
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: Push to nuget.org
+        if: steps.nuget.outputs.configured == 'true'
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          # A re-run skips a version that is already on nuget.org. The push itself does not use --skip-duplicate:
+          # nuget.org answers 409 Conflict to a reserved package id as well, and --skip-duplicate would hide that.
+          id="$(echo "$PACKAGE_ID" | tr '[:upper:]' '[:lower:]')"
+          if curl -sf "https://api.nuget.org/v3-flatcontainer/$id/index.json" | grep -qi "\"$VERSION\""; then
+            echo "::notice title=nuget.org::$PACKAGE_ID $VERSION is already on nuget.org; not pushed again."
             exit 0
           fi
           # The .snupkg next to the .nupkg is pushed to the symbol server too.
-          dotnet nuget push "artifacts/Maui.NativeStyles.$VERSION.nupkg" --api-key "$NUGET_API_KEY" \
-            --source https://api.nuget.org/v3/index.json --skip-duplicate
+          dotnet nuget push "artifacts/$PACKAGE_ID.$VERSION.nupkg" --api-key "$NUGET_API_KEY" \
+            --source https://api.nuget.org/v3/index.json

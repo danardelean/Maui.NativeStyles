@@ -5,7 +5,7 @@ name: Device tests
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, feature/ios27-switch-tint]
   pull_request:
     branches: [main, develop]
   workflow_dispatch:
@@ -56,7 +56,11 @@ jobs:
         run: >-
           dotnet test tests/Maui.NativeStyles.DeviceTests/Maui.NativeStyles.DeviceTests.csproj -f net11.0-ios
           -p:DeviceRunnersDevice=${{ steps.simulator.outputs.udid }}
-          --logger trx --results-directory "$GITHUB_WORKSPACE/TestResults/ios"
+          --logger trx --results-directory "$GITHUB_WORKSPACE/TestResults/ios" --filter "FullyQualifiedName~iOSSwitchTintProbe"
+
+      - name: Print the probe report
+        if: always()
+        run: python3 -c "import re,glob,html; t=open(glob.glob('TestResults/ios/*.trx')[0]).read(); print(html.unescape('\\n'.join(re.findall(r'<Message>(.*?)</Message>', t, re.S))))"
 
       - uses: actions/upload-artifact@v7
         if: always()
@@ -67,6 +71,7 @@ jobs:
 
   android:
     name: Android emulator
+    if: false # investigation branch: iOS only
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:

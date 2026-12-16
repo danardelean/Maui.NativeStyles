@@ -64,7 +64,7 @@ platform default palette unless noted.
 ## Principle
 
 The library is mostly **subtractive**: not setting fonts, colors and radii lets the native rendering through.
-When compiled against the iOS 26 SDK, tab bars, navigation bars, alerts, pickers, switches, sliders and search bars are already Liquid Glass.
+When compiled against the iOS 26 SDK or later, tab bars, navigation bars, alerts, pickers, switches, sliders and search bars are already Liquid Glass.
 With `<UseMaterial3>true</UseMaterial3>` on Android, Entry, Switch, Slider, CheckBox, RadioButton, ProgressBar and dialogs are already Material 3.
 What gets added are **tokens** (colors, typography, metrics) and opt-in **variants** via `StyleClass`.
 
@@ -73,16 +73,20 @@ What gets added are **tokens** (colors, typography, metrics) and opt-in **varian
 ```
 src/Maui.NativeStyles/            the library (net11.0; net11.0-android; net11.0-ios), packable as NativeStyles.Maui
   NativeStyleDictionary.cs        merge this into Application.Resources
-  NativeProperties.cs             NativeButton / NativeText / NativeEntry attached properties
+  NativeStylesOptions.cs          UseNativeStyles options; BrandPalette.cs: brand colors
+  NativeProperties.cs             NativeButton / NativeText / NativeEntry / NativeImage / NativeList attached properties
   NativeShell.cs                  NativeShell.TabBarMinimizeBehavior (iOS 26)
   SystemColors.cs                 {native:SystemColor} markup extension + SystemColors API
   GlassView.cs                    Liquid Glass container
+  SegmentedControl.cs             segmented control; NativeSwipeItem.cs: native swipe actions
   Platforms/iOS/                  UIButtonConfiguration / glass mappers, GlassViewHandler, UIColor system colors
   Platforms/Android/              Material 3 mappers (destructive text, plain Entry, Stepper), theme attributes, dynamic colors
   Resources/iOS/                  iOSColors.xaml, iOSTypography.xaml, iOSStyles.xaml
   Resources/Android/              MaterialColors.xaml, MaterialTypography.xaml, MaterialStyles.xaml
-samples/NativeStyles.Sample/      demo app: Buttons, Inputs, Selection, Feedback, Lists, Views, Typography
+samples/NativeStyles.Sample/      demo app: Buttons, Inputs, Selection, Feedback, Lists, Views, Typography, flyout, classic TabbedPage
 tests/Maui.NativeStyles.Tests/    xunit tests (net11.0)
+tests/Maui.NativeStyles.DeviceTests/  xunit tests on an iOS simulator / Android emulator (DeviceRunners)
+tests/visual/, scripts/visual-check.py  visual regression baselines and the script that compares the sample with them
 ```
 
 ## Getting started
@@ -120,6 +124,7 @@ Options (`NativeStylesOptions`):
 | `Brand` | none | the app's brand colors, see [Branding](#branding) |
 | `AndroidDynamicColors` | `false` | Material You (wallpaper) colors on Android 12+; a brand wins over it |
 | `AndroidRecreateOnThemeChange` | `true` | see [Theme changes at runtime](#theme-changes-at-runtime-android) |
+| `ReplaceShellRenderer` | `true` | registers `NativeShellRenderer` for `Shell` (iOS and Android), see [Custom Shell renderer](#custom-shell-renderer) |
 | `ReplaceEntryHandler` | `true` | iOS: registers `NativeEntryHandler` for `Entry` |
 
 The mappings are process-wide (MAUI's mappers are static), so they are registered once: calling `UseNativeStyles`
@@ -211,7 +216,7 @@ On the plain `net11.0` target, or when an attribute cannot be resolved, the stat
 ```
 
 Roles: `Accent`, `OnAccent`, `Destructive`, `Success`, `Warning`, `TextPrimary`, `TextSecondary`, `TextTertiary`, `Placeholder`,
-`Separator`, `PageBackground`, `GroupedBackground`, `CardBackground`, `GroupContainer`, `Fill`, `SecondaryFill`, `TonalContainer`, `OnTonalContainer`.
+`Separator`, `PageBackground`, `GroupedBackground`, `CardBackground`, `GroupContainer`, `Fill`, `SecondaryFill`, `TonalContainer`, `OnTonalContainer`, `Gray`.
 The same values are available in code through `SystemColors.Get(role)` and `SystemColors.Resolve(role)`.
 The library's own styles use these roles, so an app that only uses the shared `StyleClass` names picks up dynamic colors automatically.
 
@@ -380,8 +385,8 @@ Apps that need more can save it themselves, for example the scroll offset in the
 then `ScrollToAsync`) or a WebView's current URL (`Navigated`, then `Source`).
 
 Root pages that the app replaced earlier (login shell → main shell, Shell → TabbedPage) get their handlers disconnected
-before the recreate. MAUI 10 otherwise leaves a disposed Shell renderer registered on such a Shell, which throws on the
-following theme change; the library also clears that (private) observer list.
+before the recreate. Otherwise MAUI (seen with 10.0) leaves a disposed Shell renderer registered on such a Shell, which
+throws on the following theme change; the library also clears that (private) observer list.
 
 To opt out, keep MAUI's behavior (no recreate; native views keep the colors they resolved at creation, only
 `{native:SystemColor}` values follow the new theme):
@@ -397,7 +402,8 @@ the messages reach the app's providers in Release builds too. Each problem is lo
 
 - **Warning**: `Shell._appearanceObservers` or the restricted Material color API is not available in the MAUI /
   Material version in use (that part of the styling is skipped), `UseNativeStyles` was called again with different
-  options, or (iOS) it replaced an Entry handler registered before it.
+  options, (iOS) it replaced an Entry handler registered before it, or (Android) there is no application to register
+  the activity callbacks with, or the handlers of a replaced root page could not be disconnected.
 - **Debug**: which Entry handler is used (iOS).
 
 Messages from `UseNativeStyles` are written once the `MauiApp` is built. The default minimum level is `Information`;
@@ -445,7 +451,7 @@ Contributions follow gitflow; see [CONTRIBUTING.md](CONTRIBUTING.md). Changes ar
 
 Apple HIG ([Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons), [Color](https://developer.apple.com/design/human-interface-guidelines/color), [Typography](https://developer.apple.com/design/human-interface-guidelines/typography), [Materials](https://developer.apple.com/design/human-interface-guidelines/materials)),
 Material 3 tokens ([material-web](https://github.com/material-components/material-web/tree/main/tokens/versions/v0_192), [androidx](https://github.com/androidx/androidx/tree/androidx-main/compose/material3/material3/src/commonMain/kotlin/androidx/compose/material3/tokens)),
-[Material 3 in .NET MAUI](https://learn.microsoft.com/dotnet/maui/user-interface/material-design), `UIGlassEffect` binding in Microsoft.iOS 26.5.
+[Material 3 in .NET MAUI](https://learn.microsoft.com/dotnet/maui/user-interface/material-design), `UIGlassEffect` binding in Microsoft.iOS (26.5 and later).
 
 ## License
 

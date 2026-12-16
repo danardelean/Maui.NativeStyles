@@ -3,6 +3,18 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- **.NET 11.** The library targets `net11.0`, `net11.0-android` and `net11.0-ios` and builds against Microsoft.Maui.Controls 11.0.20; apps need the .NET 11 SDK and MAUI 11. Building for iOS takes Xcode 27.2, which the .NET 11 iOS workload requires.
+- **Android 7.0 (API 24) is the minimum**, was 5.0 (API 21): .NET for Android 37 rejects a lower `SupportedOSPlatformVersion` (XA4216). iOS stays at 15.0.
+- iOS: three call sites handle the `UIFont?` that the iOS 27 bindings return from `UIFont.SystemFontOfSize` and `UIFont.FromDescriptor` (the weight helper keeps the original font when the descriptor yields none).
+- Sample and device tests: the iOS apps use the UIScene lifecycle (a `SceneDelegate` and `UIApplicationSceneManifest`, as in the .NET 11 MAUI template); an app built with the iOS 27 SDK and no scene delegate is terminated at launch. The sample's `nativestyles://` links arrive through the scene events.
+- CI: builds on the `xcode-27` runner image with the .NET 11 SDK; the pinned workloads are those of workload set 11.101.1 (iOS 27.2.11078, Android 37.2.65, MAUI 11.0.0).
+
+### Added
+- `scripts/install-dotnet11-nightly.sh`: installs a .NET 11 nightly SDK and the maui workload into `.dotnet/` at the repository root, with a `global.json` that selects it, to try the next servicing build before it ships. A copy of [dotnet-nightly-local](https://github.com/danardelean/dotnet-nightly-local).
+
 ## [0.12.1-preview.3] - 2026-10-13
 
 ### Documentation

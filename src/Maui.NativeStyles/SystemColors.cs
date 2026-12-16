@@ -47,7 +47,7 @@ public enum SystemColorRole
 /// <c>{native:SystemColor Accent}</c>: an AppThemeBinding whose light and dark values come from the
 /// platform (UIColor system colors on iOS, Material theme attributes on Android, including Material You dynamic
 /// colors when enabled). Falls back to the static iOS 26 / Material 3 baseline palette when the platform cannot
-/// answer (for example on the plain net10.0 target).
+/// answer (for example on the plain net11.0 target).
 /// </summary>
 [ContentProperty(nameof(Role))]
 [AcceptEmptyServiceProvider]

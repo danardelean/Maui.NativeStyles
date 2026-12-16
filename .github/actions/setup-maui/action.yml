@@ -5,15 +5,17 @@ inputs:
   dotnet-version:
     description: .NET SDK version, in actions/setup-dotnet syntax.
     required: false
-    default: 10.0.x
+    default: 11.0.x
   dotnet-quality:
     description: SDK quality for a prerelease channel (for example preview); empty for released SDKs.
     required: false
     default: ''
   xcode-version:
-    description: Xcode version, in maxim-lobanov/setup-xcode syntax. The default matches the pinned iOS workload.
+    description: >-
+      Xcode version, in maxim-lobanov/setup-xcode syntax. The default matches the pinned iOS workload, which requires
+      Xcode 27.2 or later: only the xcode-27 runner image has it.
     required: false
-    default: '^26.5'
+    default: '^27.2'
   workload-versions:
     description: >-
       Rollback file with the workload manifest versions to install; empty installs the newest workloads. A new iOS

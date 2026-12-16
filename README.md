@@ -71,7 +71,7 @@ What gets added are **tokens** (colors, typography, metrics) and opt-in **varian
 ## Structure
 
 ```
-src/Maui.NativeStyles/            the library (net10.0; net10.0-android; net10.0-ios), packable as Maui.NativeStyles
+src/Maui.NativeStyles/            the library (net11.0; net11.0-android; net11.0-ios), packable as NativeStyles.Maui
   NativeStyleDictionary.cs        merge this into Application.Resources
   NativeProperties.cs             NativeButton / NativeText / NativeEntry attached properties
   NativeShell.cs                  NativeShell.TabBarMinimizeBehavior (iOS 26)
@@ -82,13 +82,13 @@ src/Maui.NativeStyles/            the library (net10.0; net10.0-android; net10.0
   Resources/iOS/                  iOSColors.xaml, iOSTypography.xaml, iOSStyles.xaml
   Resources/Android/              MaterialColors.xaml, MaterialTypography.xaml, MaterialStyles.xaml
 samples/NativeStyles.Sample/      demo app: Buttons, Inputs, Selection, Feedback, Lists, Views, Typography
-tests/Maui.NativeStyles.Tests/    xunit tests (net10.0)
+tests/Maui.NativeStyles.Tests/    xunit tests (net11.0)
 ```
 
 ## Getting started
 
 1. Add the package with `dotnet add package NativeStyles.Maui --prerelease` (the package id is `NativeStyles.Maui`, because nuget.org reserves the `Maui.*` prefix; every [GitHub release](https://github.com/danardelean/Maui.NativeStyles/releases) also carries the `.nupkg` and `.snupkg`), or reference `src/Maui.NativeStyles/Maui.NativeStyles.csproj` from a clone.
-2. In the app `.csproj`: `<UseMaterial3>true</UseMaterial3>` and Microsoft.Maui.Controls >= 10.0.60 (this repo pins 10.0.101 in `Directory.Build.props`); remove the OpenSans `ConfigureFonts` registration so the system fonts are used.
+2. In the app `.csproj`: `<UseMaterial3>true</UseMaterial3>` and Microsoft.Maui.Controls 11.0 or later (this repo pins 11.0.20 in `Directory.Build.props`); remove the OpenSans `ConfigureFonts` registration so the system fonts are used.
 3. Delete the template's `Resources/Styles/Styles.xaml` and `Colors.xaml`.
 4. Merge the platform dictionary and register the handlers:
 
@@ -203,7 +203,7 @@ Shared color keys: `AccentColor`, `DestructiveColor`, `TextPrimary`, `TextSecond
 `{native:SystemColor Role}` produces a theme-aware binding whose light and dark values come from the platform:
 `UIColor` system colors on iOS (they follow Increased Contrast) and Material theme attributes on Android.
 With `AndroidDynamicColors = true` the Android values come from Material You (wallpaper-based) on Android 12+.
-On the plain `net10.0` target, or when an attribute cannot be resolved, the static iOS 26 / Material 3 baseline palette is used.
+On the plain `net11.0` target, or when an attribute cannot be resolved, the static iOS 26 / Material 3 baseline palette is used.
 
 ```xml
 <Label TextColor="{native:SystemColor TextSecondary}" />
@@ -412,7 +412,7 @@ builder.Logging.AddFilter("Maui.NativeStyles", LogLevel.Debug);
 - **iOS `Switch`** may show glass artifacts on the active side ([dotnet/maui#34560](https://github.com/dotnet/maui/issues/34560)).
 - **Do not set `Shell.TabBarBackgroundColor` on iOS**: it paints an opaque slab behind the glass tab bar ([#37423](https://github.com/dotnet/maui/issues/37423)).
 - iOS `CheckBox` is drawn by MAUI (iOS has no checkbox); it is tinted with the accent color. iOS `RadioButton` uses a "row with checkmark" `ControlTemplate`.
-- M3 Expressive widgets that need Material Components 1.13+ (loading indicator, wavy progress, button shape morph on press, button groups, split buttons) are not available: MAUI 10.0.101 ships Material Components 1.12 and the newer binding pulls conflicting AndroidX versions.
+- M3 Expressive widgets that need Material Components 1.13+ (loading indicator, wavy progress, button shape morph on press, button groups, split buttons) are not styled yet. MAUI 10 shipped Material Components 1.12, which does not have them; MAUI 11 ships 1.14, which does.
 - Android `TabbedPage`: the library style sets `ToolbarPlacement=Bottom`, and MAUI's `SetToolbarPlacement()` / `On<Android>().SetToolbarPlacement()` throws when asked for a different value afterwards. To get Material top tabs use the XAML attribute or `page.SetValue(TabbedPage.ToolbarPlacementProperty, ToolbarPlacement.Top)`; they are styled as M3 primary tabs too.
 - List rows have no pressed feedback (ripple / highlight): MAUI item containers own the touch handling, and making the row view clickable would break `CollectionView` selection.
 - Android `Stepper` is a MAUI-drawn control (Android has no stepper); the library restyles its two buttons as Material 3 outlined icon buttons (40 dp, with 48 dp touch targets).
@@ -422,8 +422,9 @@ builder.Logging.AddFilter("Maui.NativeStyles", LogLevel.Debug);
 
 ## Requirements
 
-- .NET 10 SDK with the `maui` workload, Xcode 26 (iOS 26 SDK), Android SDK 36.
-- Microsoft.Maui.Controls 10.0.60 or later (pinned to 10.0.101 via `MauiVersion` in `Directory.Build.props`).
+- .NET 11 SDK with the `maui` workload, Xcode 27.2 (iOS 27.2 SDK, required by the .NET 11 iOS workload), Android SDK 37.
+- Microsoft.Maui.Controls 11.0 or later (pinned to 11.0.20 via `MauiVersion` in `Directory.Build.props`).
+- Android 7.0 (API 24) or later: .NET for Android 37 does not build for older versions. iOS 15 or later, unchanged.
 
 ## Building
 

@@ -341,8 +341,8 @@ class IOSSimulator:
 	def build_and_install(self, configuration: str) -> None:
 		rid = "iossimulator-arm64" if platform.machine() == "arm64" else "iossimulator-x64"
 		print(f"[ios] building the sample ({configuration}, {rid})", flush=True)
-		run(["dotnet", "build", str(SAMPLE), "-f", "net10.0-ios", "-c", configuration, f"-p:RuntimeIdentifier={rid}", "-nologo", "-v:q"], capture=False)
-		apps = sorted((SAMPLE.parent / "bin" / configuration / "net10.0-ios" / rid).glob("*.app"), key=lambda p: p.stat().st_mtime)
+		run(["dotnet", "build", str(SAMPLE), "-f", "net11.0-ios", "-c", configuration, f"-p:RuntimeIdentifier={rid}", "-nologo", "-v:q"], capture=False)
+		apps = sorted((SAMPLE.parent / "bin" / configuration / "net11.0-ios" / rid).glob("*.app"), key=lambda p: p.stat().st_mtime)
 		if not apps:
 			raise RuntimeError("no .app bundle found after the iOS build")
 		print(f"[ios] installing {apps[-1].name}", flush=True)
@@ -422,7 +422,7 @@ class AndroidEmulator:
 		# The device may hold another build of the same application id (another checkout, a release build): the Install
 		# target's incremental bookkeeping would then skip the upload, so start from a clean slate.
 		self.adb("uninstall", APP_ID, check=False)
-		run(["dotnet", "build", str(SAMPLE), "-f", "net10.0-android", "-c", configuration, "-t:Install",
+		run(["dotnet", "build", str(SAMPLE), "-f", "net11.0-android", "-c", configuration, "-t:Install",
 			f"-p:AdbTarget=-s {self.serial}", "-nologo", "-v:q"], capture=False, env=env)
 
 	def prepare(self) -> None:

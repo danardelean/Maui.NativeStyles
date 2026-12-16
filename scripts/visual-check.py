@@ -41,6 +41,8 @@ SAMPLE = REPO / "samples" / "NativeStyles.Sample" / "NativeStyles.Sample.csproj"
 BASELINES = REPO / "tests" / "visual" / "baselines"
 MASKS = REPO / "tests" / "visual" / "masks.json"
 APP_ID = "it.mahiz.mauinativestyle"
+# Executable name of the iOS app: the process name in the unified log
+IOS_PROCESS = "NativeStyles.Sample"
 # Keep in sync with samples/NativeStyles.Sample/Automation/AutomationLinks.cs
 PAGES = ["buttons", "inputs", "selection", "feedback", "lists", "views", "typography", "flyout"]
 THEMES = ["light", "dark"]
@@ -370,13 +372,19 @@ class IOSSimulator:
 		# passed as a launch argument instead. Relaunching per page also gives every capture a clean state.
 		url = link(page, theme, nonce)
 		self.simctl("launch", "--terminate-running-process", self.udid, APP_ID, "-NativeStylesLink", url)
-		# Console output of a .NET iOS app goes to the unified log
+		# Console output of a .NET iOS app goes to the unified log. Only the app's own lines count: the text also shows
+		# up outside them (the query itself), and matching that let a crashed app pass for one that opened the page.
 		done = f"[automation] done {url}"
+		predicate = f'process == "{IOS_PROCESS}" AND eventMessage CONTAINS "{done}"'
+
+		def opened() -> bool:
+			return any(f"{IOS_PROCESS}[" in line and done in line for line in self.log_show(predicate, "1m").splitlines())
+
 		try:
-			wait_for(lambda: done in self.log_show(f'eventMessage CONTAINS "{done}"', "1m"), timeout, f"iOS app to open {page}")
+			wait_for(opened, timeout, f"iOS app to open {page}")
 		except TimeoutError:
 			self.logs.mkdir(parents=True, exist_ok=True)
-			(self.logs / f"ios-{page}-{theme}.log").write_text(self.log_show('process == "NativeStyles.Sample"'))
+			(self.logs / f"ios-{page}-{theme}.log").write_text(self.log_show(f'process == "{IOS_PROCESS}"'))
 			raise
 
 	def capture(self) -> Image:

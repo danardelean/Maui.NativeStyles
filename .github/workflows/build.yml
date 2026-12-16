@@ -33,7 +33,7 @@ jobs:
       - name: Build sample (Android)
         run: dotnet build samples/NativeStyles.Sample/NativeStyles.Sample.csproj -f net11.0-android -c Release --no-restore
 
-      # The device tests run on a device or simulator (CONTRIBUTING.md); CI at least compiles them
+      # The Device tests workflow runs them on a simulator and an emulator; this keeps a compile error in the main check
       - name: Build device tests (Android)
         run: dotnet build tests/Maui.NativeStyles.DeviceTests/Maui.NativeStyles.DeviceTests.csproj -f net11.0-android -c Release --no-restore
 

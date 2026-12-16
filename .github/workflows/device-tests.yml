@@ -1,0 +1,120 @@
+# Runs tests/Maui.NativeStyles.DeviceTests (DeviceRunners, CONTRIBUTING.md) with the real handlers and native views:
+# on an iOS simulator of the xcode-27 image and on an Android emulator of the Linux image, which has KVM (the macOS
+# arm64 runners cannot run the Android emulator).
+name: Device tests
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: device-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    name: iOS simulator
+    # The .NET 11 iOS workload (27.2) requires Xcode 27.2, which only the xcode-27 image has.
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up .NET MAUI
+        uses: ./.github/actions/setup-maui
+
+      - name: Boot an iOS simulator
+        id: simulator
+        run: |
+          # An iPhone on the newest iOS runtime of the selected Xcode.
+          udid="$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          devices = json.load(sys.stdin)["devices"]
+          def version(runtime):
+              m = re.search(r"\.iOS-(\d+)-(\d+)", runtime)
+              return (int(m[1]), int(m[2])) if m else None
+          for runtime in sorted((r for r in devices if version(r)), key=version, reverse=True):
+              phones = [d for d in devices[runtime] if d.get("isAvailable") and d["name"].startswith("iPhone")]
+              if phones:
+                  print(runtime + ": " + phones[0]["name"], file=sys.stderr)
+                  print(phones[0]["udid"])
+                  break
+          else:
+              sys.exit("No available iPhone simulator")
+          ')"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+
+      - name: Run the device tests
+        run: >-
+          dotnet test tests/Maui.NativeStyles.DeviceTests/Maui.NativeStyles.DeviceTests.csproj -f net11.0-ios
+          -p:DeviceRunnersDevice=${{ steps.simulator.outputs.udid }}
+          --logger trx --results-directory "$GITHUB_WORKSPACE/TestResults/ios"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: device-tests-ios
+          path: TestResults/ios
+          if-no-files-found: ignore
+
+  android:
+    name: Android emulator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      # Only the Android target builds on Linux (no iOS workload there); the override reaches the library reference too.
+      ANDROID_ONLY: -f net11.0-android -p:TargetFrameworks=net11.0-android
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Same JDK as the macOS image that builds the Android targets in the Build workflow (the Linux image defaults to 17).
+      - name: Use JDK 21
+        run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Install the MAUI Android workload
+        run: |
+          dotnet workload install maui-android --skip-sign-check --from-rollback-file .github/workload-versions.json
+          dotnet workload list
+
+      # Built before the emulator starts, so the emulator step only deploys and runs.
+      - name: Build the device tests
+        run: dotnet build tests/Maui.NativeStyles.DeviceTests/Maui.NativeStyles.DeviceTests.csproj $ANDROID_ONLY
+
+      - name: Run the device tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          # The action runs each script line as its own command: keep it on one line.
+          script: >-
+            dotnet test tests/Maui.NativeStyles.DeviceTests/Maui.NativeStyles.DeviceTests.csproj $ANDROID_ONLY
+            -p:DeviceRunnersDevice=emulator-5554
+            --logger trx --results-directory "$GITHUB_WORKSPACE/TestResults/android"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: device-tests-android
+          path: TestResults/android
+          if-no-files-found: ignore

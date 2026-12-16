@@ -51,6 +51,11 @@ works as usual. Exit code 1 means failed tests, 2 means the app crashed (partial
 several devices are attached; the runner clears the device's logcat. Started from the IDE, the app shows the interactive
 visual runner.
 
+CI runs them too (`.github/workflows/device-tests.yml`): on an iPhone simulator of the `xcode-27` image and on an
+Android emulator (API 35) of the Linux image. Linux has no iOS workload, so the Android job builds with
+`-p:TargetFrameworks=net11.0-android`. The TRX files are uploaded as the `device-tests-ios` and `device-tests-android`
+artifacts.
+
 ### Visual regression check
 
 `scripts/visual-check.py` (Python 3, standard library only) builds and installs the sample, sets a 9:41 status bar

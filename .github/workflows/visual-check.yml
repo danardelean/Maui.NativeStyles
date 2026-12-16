@@ -46,6 +46,26 @@ jobs:
       - name: Visual check
         run: python3 scripts/visual-check.py --ios ${{ steps.simulator.outputs.udid }} --output artifacts/visual-check/ios || echo "::warning::visual-check exit code $?"
 
+      - name: App diagnostics
+        if: always()
+        env:
+          UDID: ${{ steps.simulator.outputs.udid }}
+        run: |
+          echo "== crash reports"
+          ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -20
+          for f in $(ls -t ~/Library/Logs/DiagnosticReports/NativeStyles* 2>/dev/null | head -2); do echo "==== $f"; head -c 20000 "$f"; echo; done
+          echo "== plain launch with the console attached (25 s)"
+          xcrun simctl terminate "$UDID" it.mahiz.mauinativestyle || true
+          xcrun simctl launch --console-pty "$UDID" it.mahiz.mauinativestyle > launch.log 2>&1 &
+          sleep 25
+          xcrun simctl spawn "$UDID" launchctl list | grep -i nativestyles || echo "(not running)"
+          xcrun simctl io "$UDID" screenshot --type=png launch.png || true
+          kill %1 2>/dev/null || true
+          tail -c 20000 launch.log
+          echo "== unified log of the app (last 10 min)"
+          xcrun simctl spawn "$UDID" log show --last 10m --style compact --predicate 'process == "NativeStyles.Sample"' | tail -n 250
+          echo "BEGIN-LAUNCHPNG"; base64 < launch.png | tr -d '\n'; echo; echo "END-LAUNCHPNG"
+
       - name: Print the captures (base64 tar.gz)
         if: always()
         run: |
@@ -63,6 +83,7 @@ jobs:
 
   android:
     name: Android emulator
+    if: ${{ !contains(github.event.head_commit.message, '[ios only]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:

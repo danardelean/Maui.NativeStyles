@@ -16,7 +16,7 @@
 		<SingleProject>true</SingleProject>
 		<IsPackable>false</IsPackable>
 
-		<!-- Same Android handlers as the sample: with Material 3 the input controls use MAUI's internal *Handler2 classes -->
+		<!-- Same Android handlers as the sample: with Material 3 the input controls use MAUI's *Handler2 classes -->
 		<UseMaterial3>true</UseMaterial3>
 
 		<ApplicationTitle>NativeStyles Tests</ApplicationTitle>

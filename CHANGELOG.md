@@ -12,6 +12,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 ### Added
 - CI runs the device tests (Device tests workflow): on an iPhone simulator of the `xcode-27` image and on an Android emulator of the Linux image, for every pull request and push to `develop` and `main`. The TRX files are uploaded as artifacts.
 
+### Fixed
+- Sample: crashed at every normal launch on iOS 27.2, where UIKit passes no URL contexts (null) to the scene when the app is opened without a URL.
+- `scripts/visual-check.py` (iOS): the wait for the opened page only accepts lines of the app process, so a crashed app is reported instead of being captured as the home screen.
+
 ## [0.13.0-preview.1] - 2026-12-16
 
 The .NET 11 release: the library moves to .NET 11 and MAUI 11, and drops .NET 10 and Android versions below 7.0. Published as a prerelease, like the 0.12.1 previews: the library is 0.x (the styling defaults still change between minor versions and it depends on MAUI internals). Apps on .NET 10 stay on 0.12.1-preview.3.

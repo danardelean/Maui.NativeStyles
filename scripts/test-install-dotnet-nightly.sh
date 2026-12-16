@@ -44,6 +44,9 @@ check "pick core"        "27.0.12211-net11-rc.2	B" "$(printf '26.5.12253-net11-r
 check "pick release > rc" "11.0.0	B" "$(printf '11.0.0-rc.2.26504.105\tA\n11.0.0\tB\n' | pick_highest)"
 check "pick build number" "11.0.100-rc.2.26502.119	B" "$(printf '11.0.100-rc.2.26425.128\tA\n11.0.100-rc.2.26502.119\tB\n' | pick_highest)"
 check "pick empty"       ""                   "$(printf '' | pick_highest)"
+t="$(mktemp -d)"; mkdir -p "$t/2026 Projects/sdk/11.0.100-rc.2.1" "$t/2026 Projects/sdk/11.0.100-rc.2.10" "$t/2026 Projects/sdk/11.0.100-rc.2.9"
+check "newest_dir: a space in the path"  "11.0.100-rc.2.10"  "$(newest_dir "$t/2026 Projects/sdk")"
+rm -rf "${t:?}"
 check "newest public .NET 10 runtime (nuget.org)" "10.0." "$(newest_public_runtime 10 | cut -c1-5)"
 check "newest public .NET 10 runtime is a release" "" "$(newest_public_runtime 10 | grep -- - || true)"
 # a major with no release yet (the previous major of an alpha SDK): empty, and not a pipefail exit

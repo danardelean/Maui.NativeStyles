@@ -296,7 +296,10 @@ XML
 }
 
 # Highest version folder under DIR/<sub>
-newest_dir() { ls -d "${1:?}"/*/ 2>/dev/null | xargs -n1 basename | sed 's/$/	/' | pick_highest | cut -f1; }
+newest_dir() {
+  local d
+  for d in "${1:?}"/*/; do [ -d "$d" ] || continue; d="${d%/}"; printf '%s\t\n' "${d##*/}"; done | pick_highest | cut -f1
+}
 
 # Short name of a feed for the log: the dnceng feed name, or nuget.org
 feed_name() { case "$1" in "$NUGET_ORG") echo nuget.org ;; "$DNCENG"/*) echo "${1#"$DNCENG"/}" | cut -d/ -f1 ;; *) echo "$1" ;; esac; }
@@ -666,16 +669,21 @@ main() {
     fi
   fi
   [ -x "$dir/dotnet" ] || die "no dotnet in $dir"
-  # The newest SDK in the folder, from the folder itself: `dotnet --version` would obey a global.json pinned to an older one
-  local sdk_version; sdk_version="$(newest_dir "$dir/sdk")"
+  # The SDK this run installed (an explicit --version stays selected when a newer build is in the folder); with --skip-sdk
+  # the newest one in the folder, read from the folder: `dotnet --version` would obey a global.json pinned to an older one
+  local sdk_version=""
+  if [ "$skip_sdk" = 0 ] && [ -n "${build:-}" ]; then sdk_version="${build%%	*}"; else sdk_version="$(newest_dir "$dir/sdk")"; fi
   [ -n "$sdk_version" ] || die "no SDK in $dir/sdk"
+  [ -d "$dir/sdk/$sdk_version" ] || die "SDK $sdk_version is not in $dir/sdk"
   # sdk/<version>/.version: the commit of dotnet/dotnet, the version, the rid, the full build version
   local band major prev commit
   band="$(band_of "$sdk_version")"; major="$(major_of "$sdk_version")"; prev=$((major - 1))
   commit="$(head -1 "$dir/sdk/$sdk_version/.version" 2>/dev/null | tr -d '\r' || true)"
   log "SDK $sdk_version (band $band) in $dir"
-  # dotnet commands run from an empty directory: a global.json up the tree would select another SDK
+  # dotnet commands run from a directory of their own, whose global.json selects this SDK: one up the tree would select
+  # another, and so would the newest SDK in the folder
   local run_dir="$work/run"; mkdir -p "$run_dir"
+  printf '{ "sdk": { "version": "%s" } }\n' "$sdk_version" > "$run_dir/global.json"
   dotnet() { (cd "$run_dir" && DOTNET_ROOT="$dir" DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_GENERATE_ASPNET_CERTIFICATE=false "$dir/dotnet" "$@"); }
 
   # ---- 2. Feeds --------------------------------------------------------------------------------------------------------
@@ -689,7 +697,7 @@ main() {
   elif [ -f "$dir/sdk/$sdk_version/IncludedWorkloadManifests.txt" ]; then
     cp "$dir/sdk/$sdk_version/IncludedWorkloadManifests.txt" "$ids"
   else
-    ls -d "$dir"/sdk-manifests/*/*/ | xargs -n1 basename | grep -v '^workloadsets$' | sort -u > "$ids"
+    for d in "$dir"/sdk-manifests/*/*/; do [ -d "$d" ] || continue; d="${d%/}"; echo "${d##*/}"; done | grep -v '^workloadsets$' | sort -u > "$ids"
   fi
   log "Manifests ($band):"
   local id b v chosen best best_feed have target d need xcode manifests_changed=0
@@ -780,14 +788,27 @@ main() {
 
   # ---- 6. Prune ----------------------------------------------------------------------------------------------------------
   if [ "$prune" = 1 ]; then
-    local sub keep d
-    for sub in sdk shared/Microsoft.NETCore.App shared/Microsoft.AspNetCore.App host/fxr; do
-      [ -d "$dir/$sub" ] || continue
-      keep="$(newest_dir "$dir/$sub")"
-      for d in "${dir:?}/${sub:?}"/*/; do
-        [ "$(basename "$d")" = "$keep" ] || { log "  pruning $sub/$(basename "$d")"; rm -rf "${d:?}"; }
-      done
+    local sub keep d v
+    # SDKs older than the selected one; a newer one stays
+    for d in "${dir:?}/sdk"/*/; do
+      [ -d "$d" ] || continue; d="${d%/}"; v="${d##*/}"
+      [ "$v" = "$sdk_version" ] && continue
+      [ "$(printf '%s\t\n%s\t\n' "$v" "$sdk_version" | pick_highest | cut -f1)" = "$sdk_version" ] || continue
+      log "  pruning sdk/$v"; rm -rf "${d:?}"
     done
+    # runtimes and hosts: the newest of each, but only when the selected SDK is the newest, as an older SDK runs on its own
+    if [ "$(newest_dir "$dir/sdk")" = "$sdk_version" ]; then
+      for sub in shared/Microsoft.NETCore.App shared/Microsoft.AspNetCore.App host/fxr; do
+        [ -d "$dir/$sub" ] || continue
+        keep="$(newest_dir "$dir/$sub")"
+        for d in "${dir:?}/${sub:?}"/*/; do
+          [ -d "$d" ] || continue; d="${d%/}"
+          [ "${d##*/}" = "$keep" ] || { log "  pruning $sub/${d##*/}"; rm -rf "${d:?}"; }
+        done
+      done
+    else
+      log "  runtimes kept: SDK $sdk_version is not the newest in $dir"
+    fi
   fi
 
   # ---- 7. global.json, NuGet.config ----------------------------------------------------------------------------------------------------
